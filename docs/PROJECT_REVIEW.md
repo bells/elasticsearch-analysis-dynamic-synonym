@@ -1,5 +1,11 @@
 # 项目审查与修复记录
 
+## Dependabot 依赖核查（2026-12-06）
+
+- 告警 #17 涉及插件打包的 `httpclient5 5.2.1`。上游从 `5.6.3` 起修复该问题，本项目升级到稳定版 `5.6.5`，其传递依赖 HttpCore 为 `5.4.4`。[GitHub 公告](https://github.com/advisories/GHSA-hjcp-jmpx-g3qm) · [Apache 发布记录](https://lists.apache.org/thread/xn9pgglqcrdgfr5zh20ztsqm311zo708)
+- 告警 #14、#15、#16、#18、#19 涉及宿主的 Log4j。移除 POM 中独立固定的 `2.25.3` 后，编译与测试使用目标 Elasticsearch 声明的 Log4j 版本。官方容器内的 Log4j API、Core 和 1.x 桥接组件在 9.5.4 均为 `2.26.1`，已包含这五条公告所对应的修复。在 9.3.4 均为 `2.19.0`，其中 #14、#16、#18、#19 仍落在公告的受影响版本范围内。实际影响取决于宿主的日志配置。要从依赖版本层面解决这些告警，应使用包含修复的 Elasticsearch 和与之精确匹配的插件包。[Apache Log4j 安全公告](https://logging.apache.org/log4j/2.x/security.html)
+- JDK 21 / Maven 3.9.5 下，两个版本各通过 34 项测试，0 失败、0 错误、0 跳过。两个 ZIP 均通过 `verify-package.py`，包含 HttpClient 5.6.5、HttpCore 5.4.4，未包含 Log4j。通过官方安装器装入匹配的 Docker 镜像后，各通过 4 项冒烟检查，覆盖两种过滤器的本地与 HTTP 词库。
+
 ## 热更新与安装验收（2026-12-06）
 
 - 将正式索引的轮询启动移到 `afterIndexCreated`。临时 `_analyze` 和创建索引时的临时 `IndexService` 只读取一次词库。原生搜索分析器重载复用轮询，整条分析链成功构建后才接管新快照。回归覆盖了后续 filter 构建失败以及旧轮询与新解析器交错的情况。
