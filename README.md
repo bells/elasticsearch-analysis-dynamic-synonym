@@ -1,5 +1,7 @@
 # Dynamic Synonym for ElasticSearch
 
+**English** | [简体中文](README.zh-CN.md)
+
 The dynamic synonym plugin adds a synonym token filter that reloads the synonym file (local file or remote file) at given intervals (default 60s).
 
 ## Do you need this plugin?
