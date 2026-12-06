@@ -91,6 +91,10 @@ index lifecycle behavior still use internal APIs.
 
 `interval`: Positive delay in seconds between completed polling rounds, default: `60`, *optional*
 
+`remote_reload_timeout` sets the remote reload deadline in seconds, including HEAD, GET and retries. It defaults to `90`.
+
+`remote_max_bytes` sets the remote dictionary size limit in bytes after HTTP decompression. It defaults to `33554432` (32 MiB).
+
 `ignore_case`: Ignore case when matching input tokens, default: `false`, *optional*. Rule normalization also depends on the preceding analysis chain.
 
 `expand`: Expand, default: `true`, *optional*
@@ -109,9 +113,9 @@ does not change tokens already stored in an index.
 
 * Local files: Check modification time, size and file identity. Relative paths resolve under the Elasticsearch config directory. Publish changes with a new modification time or atomic file replacement; same-size, same-timestamp in-place edits are not guaranteed to be detected.
 * Remote files: Initially GET the dictionary, then check with conditional HEAD. Changed or missing validators on HEAD 200 trigger GET; 304 skips reloading. HEAD 405/501 falls back to GET. Other errors retain the previous dictionary.
-* A version is committed only after the complete dictionary parses successfully. Failed downloads, missing files and invalid rules preserve the previous map and are retried. Initial load failures reject analyzer creation.
+* A version is committed only after the complete dictionary parses successfully. Failed reads, invalid encoding, oversized remote bodies and invalid rules preserve the previous map and are retried. Initial load failures reject analyzer creation. Refresh warnings include the failure category and the last successful load time.
 * Empty dictionaries are valid and can transition to or from non-empty dictionaries. A token stream takes the latest snapshot at `reset()`; in-flight analysis keeps its original version.
-* Each analysis chain owns its parser and source. Index removal or plugin shutdown releases polling tasks, HTTP clients and parsing analyzers.
+* Index analyzers poll their dictionaries. Ad hoc `_analyze` chains load once, while `_reload_search_analyzers` refreshes the rules of applicable index search analyzers and reuses their polling tasks. Index removal and plugin shutdown release resources.
 
 Use UTF-8 dictionaries (remote responses may declare another charset). Reloading
 is asynchronous across nodes and does not invalidate the Elasticsearch request
@@ -130,7 +134,7 @@ catch-up bursts after slow requests.
 
 Run `mvn clean verify` and `python3 scripts/verify-package.py` before delivery.
 GitHub Actions runs these checks on pushes, pull requests and manual dispatch,
-then installs each verified ZIP into its matching Elasticsearch 9.x image for a container
+then uses `elasticsearch-plugin install --batch` to install each verified ZIP into its matching Elasticsearch 9.x image for a container
 smoke test. Successful package jobs provide the ZIP; JUnit reports and a test
 summary remain available when tests fail. A
 `v9.3.4` or `v9.5.4` tags publish the matching tested ZIP to a GitHub

@@ -28,7 +28,13 @@ final class SynonymRuleParser {
             }
             return parser.build();
         } catch (ParseException | IllegalArgumentException e) {
-            throw new IOException("Invalid synonym rules", e);
+            throw new InvalidRulesException(e);
+        }
+    }
+
+    static final class InvalidRulesException extends IOException {
+        InvalidRulesException(Exception cause) {
+            super("Invalid synonym rules", cause);
         }
     }
 

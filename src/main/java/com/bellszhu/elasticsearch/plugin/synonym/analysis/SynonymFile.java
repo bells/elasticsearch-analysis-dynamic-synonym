@@ -8,6 +8,11 @@ public interface SynonymFile extends AutoCloseable {
 
     boolean isNeedReloadSynonymMap() throws IOException;
 
+    /** Returns null when the committed version is still current. */
+    default SynonymMap reloadIfChanged() throws IOException {
+        return isNeedReloadSynonymMap() ? reloadSynonymMap() : null;
+    }
+
     @Override
     default void close() throws IOException {
     }

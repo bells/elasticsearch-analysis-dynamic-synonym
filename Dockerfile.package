@@ -1,3 +1,5 @@
 ARG ES_VERSION=9.5.4
 FROM docker.elastic.co/elasticsearch/elasticsearch:${ES_VERSION}
-COPY --chown=elasticsearch:elasticsearch target/package-image/ /usr/share/elasticsearch/plugins/analysis-dynamic-synonym/
+ARG ES_VERSION
+RUN --mount=type=bind,source=target/releases,target=/tmp/synonym-releases,ro \
+    bin/elasticsearch-plugin install --batch "file:///tmp/synonym-releases/elasticsearch-analysis-dynamic-synonym-${ES_VERSION}.zip"

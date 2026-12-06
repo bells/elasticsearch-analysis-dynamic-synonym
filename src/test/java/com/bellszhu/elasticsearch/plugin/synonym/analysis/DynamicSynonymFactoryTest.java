@@ -144,9 +144,11 @@ public class DynamicSynonymFactoryTest {
     @Test
     public void validatesSettingsAndAnalysisMode() throws Exception {
         var env = environment(temp.getRoot().toPath());
-        for (int interval : new int[] {0, -1}) {
-            Settings settings = Settings.builder().put("synonyms_path", "rules.txt").put("interval", interval).build();
-            assertThrows(IllegalArgumentException.class, () -> new DynamicSynonymTokenFilterFactory(env, "bad", settings));
+        for (String key : List.of("interval", "remote_reload_timeout", "remote_max_bytes")) {
+            for (int value : new int[] {0, -1}) {
+                Settings settings = Settings.builder().put("synonyms_path", "rules.txt").put(key, value).build();
+                assertThrows(IllegalArgumentException.class, () -> new DynamicSynonymTokenFilterFactory(env, "bad", settings));
+            }
         }
         assertThrows(IllegalArgumentException.class, () -> new DynamicSynonymTokenFilterFactory(env, "bad", Settings.EMPTY));
         Settings settings = Settings.builder().put("synonyms_path", "rules.txt").put("updateable", true).build();

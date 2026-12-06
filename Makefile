@@ -14,9 +14,6 @@ build_image: ## Build a local image; image_tag defaults to the POM version.
 
 build_image_from_zip: ## Build an image from the verified plugin ZIP without recompiling.
 	@test -f $(package_zip) || (echo "Missing $(package_zip)" >&2; exit 1)
-	rm -rf target/package-image
-	mkdir -p target/package-image
-	unzip -q $(package_zip) -d target/package-image
 	docker build --build-arg ES_VERSION=$(plugin_version) -f Dockerfile.package -t $(image_name) .
 
 push_image: ## Publish only the explicit image_name tag; image_host must identify the registry namespace.

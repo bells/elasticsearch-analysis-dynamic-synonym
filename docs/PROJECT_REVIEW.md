@@ -1,5 +1,19 @@
 # 项目审查与修复记录
 
+## 热更新与安装验收（2026-12-06）
+
+- 将正式索引的轮询启动移到 `afterIndexCreated`。临时 `_analyze` 和创建索引时的临时 `IndexService` 只读取一次词库。原生搜索分析器重载复用轮询，整条分析链成功构建后才接管新快照。回归覆盖了后续 filter 构建失败以及旧轮询与新解析器交错的情况。
+- 远程词库严格解码，整轮共享截止时间，限制解压后的字节数。回归覆盖非法 UTF-8、压缩词库边界、HEAD 与慢速 GET 共用截止时间以及失败后恢复。
+- CI 的容器构建通过 `elasticsearch-plugin install --batch` 安装 Maven 验证好的 ZIP。真实节点 smoke 增加临时分析、原生重载、检查重复轮询及索引删除后的清理。
+
+| 验证 | ES 9.3.4 | ES 9.5.4 |
+| --- | --- | --- |
+| 本地 `mvn clean verify`，Oracle JDK 21.0.12 / Maven 3.9.5 | 34 通过，0 失败，0 错误，0 跳过 | 34 通过，0 失败，0 错误，0 跳过 |
+| `verify-package.py` | 通过，9 个 ZIP 根条目 | 通过，9 个 ZIP 根条目 |
+| 本地 Docker 官方安装与真实节点 smoke | 通过，两种 filter 的本地和 HTTP 各 1 项 | 通过，两种 filter 的本地和 HTTP 各 1 项 |
+
+容器验收使用 `make build_image_from_zip`，与 CI 安装路径相同。默认 9.5.4 也通过 `make build_image` 在 Docker 内从源码完成 34 项测试、打包和官方安装。验证发生在本地，远端 workflow 和标签发布仍待实际触发。
+
 ## ES 9.x 适配（2026-09-25）
 
 当前源码以 ES 9+ 为主，明确构建 **9.3.4** 与 **9.5.4**，默认 9.5.4；旧版继续使用已有 release 包。JDK 21 编译经典插件，POM `revision`、描述符、Docker ARG、ZIP 检查和 Actions 矩阵按精确版本对齐；Docker 插件目录使用与描述符一致的 `analysis-dynamic-synonym`。CodeLibs 没有相应 9.x `analysis-common` / `cluster-runner` 包，规则解析改用 Lucene Solr/WordNet parser，保留 chain-aware 分析、两种 filter、失败保留和宽容解析。`entitlement-policy.yaml` 只声明定时器所需的 `manage_threads` 与远程词库所需的 `outbound_network`，移除了旧 SecurityManager policy。

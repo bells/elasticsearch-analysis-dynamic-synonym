@@ -67,7 +67,7 @@ for kind in ("dynamic_synonym", "dynamic_synonym_graph"):
 
 http_host = os.environ.get("SYNONYM_HTTP_HOST")
 if http_host:
-    source = {"rules": "a => initial", "status": 200, "requests": 0}
+    source = {"rules": "a => initial", "status": 200, "requests": 0, "head_times": []}
 
     class DictionaryHandler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -75,6 +75,7 @@ if http_host:
 
         def do_HEAD(self):
             source["requests"] += 1
+            source["head_times"].append(time.monotonic())
             self.send_response(200)
             self.end_headers()
 
@@ -93,10 +94,15 @@ if http_host:
     try:
         for kind in ("dynamic_synonym", "dynamic_synonym_graph"):
             source.update(rules="a => initial", status=200)
+            dictionary_url = f"http://{http_host}:{server.server_port}/rules"
+            result = request("POST", "/_analyze", {"tokenizer": "whitespace", "text": "a", "filter": [
+                {"type": kind, "synonyms_path": dictionary_url, "interval": 1}
+            ]})
+            assert [token["token"] for token in result["tokens"]] == ["initial"]
             index = "synonym-http-smoke-" + uuid.uuid4().hex
             request("PUT", "/" + index, {"settings": {"number_of_shards": 1, "number_of_replicas": 0, "analysis": {
                 "filter": {"rules": {"type": kind,
-                                     "synonyms_path": f"http://{http_host}:{server.server_port}/rules", "interval": 1}},
+                                     "synonyms_path": dictionary_url, "interval": 1, "updateable": True}},
                 "analyzer": {"smoke": {"tokenizer": "whitespace", "filter": ["rules"]}}
             }}})
             def terms():
@@ -104,8 +110,18 @@ if http_host:
                 return [token["token"] for token in result["tokens"]]
             try:
                 assert terms() == ["initial"]
+                for revision in ("reloaded", "reloaded_again"):
+                    source["rules"] = f"a => {revision}"
+                    result = request("POST", f"/{index}/_reload_search_analyzers")
+                    assert any("smoke" in detail["reloaded_analyzers"] for detail in result["reload_details"])
+                    assert terms() == [revision]
                 source["rules"] = "a => changed"
                 await_result(lambda: terms() == ["changed"], 15)
+                heads = len(source["head_times"])
+                await_result(lambda: len(source["head_times"]) >= heads + 3, 10)
+                checks = source["head_times"][heads:heads + 3]
+                assert all(later - earlier >= 0.9 for earlier, later in zip(checks, checks[1:])), \
+                    "More than one analyzer is polling the index dictionary"
                 source["status"] = 503
                 time.sleep(2.5)
                 assert terms() == ["changed"]
@@ -116,8 +132,8 @@ if http_host:
             time.sleep(1.5)
             after_delete = source["requests"]
             time.sleep(2.5)
-            assert source["requests"] == after_delete, "Deleted index still polls the HTTP dictionary"
-            print(f"PASS installed {kind} HTTP: refresh, failure retention, recovery, index cleanup")
+            assert source["requests"] == after_delete, "Temporary or removed analyzer still polls the HTTP dictionary"
+            print(f"PASS installed {kind} HTTP: ad hoc analyze, native reload, refresh, failure retention, recovery, cleanup")
     finally:
         server.shutdown()
         server.server_close()

@@ -45,9 +45,9 @@ with ZipFile(archive) as package:
 docker = (root / "Dockerfile").read_text()
 assert "ARG ES_VERSION=9.5.4" in docker and "elasticsearch:${ES_VERSION}" in docker
 assert "eclipse-temurin-21" in docker, "Docker must compile with JDK 21"
-assert "plugins/analysis-dynamic-synonym/" in docker, "Docker plugin directory must match descriptor name"
+assert "bin/elasticsearch-plugin install --batch" in docker, "Docker must use the Elasticsearch plugin installer"
 package_docker = (root / "Dockerfile.package").read_text()
 assert "ARG ES_VERSION=9.5.4" in package_docker and "elasticsearch:${ES_VERSION}" in package_docker
-assert "plugins/analysis-dynamic-synonym/" in package_docker, "Package Docker plugin directory mismatch"
+assert "bin/elasticsearch-plugin install --batch" in package_docker, "Package Docker must use the Elasticsearch plugin installer"
 assert "!src/**" in (root / ".dockerignore").read_text(), "Docker build must include tests"
-assert "!target/package-image/**" in (root / ".dockerignore").read_text(), "Docker build must include packaged plugin"
+assert "!target/releases/*.zip" in (root / ".dockerignore").read_text(), "Docker build must include packaged plugin"

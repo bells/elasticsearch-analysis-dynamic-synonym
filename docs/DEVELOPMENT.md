@@ -32,9 +32,10 @@ python3 scripts/verify-package.py --version 9.3.4
 | --- | --- |
 | `SnapshotFilterTest` | 普通/Graph 空词库切换、稳定快照、多词位置与偏移、reset 复用、并发发布/分析 |
 | `LocalSynonymFileTest` | 相对/绝对路径、时间回退、删除恢复、失败重试、空文件、WordNet、expand/lenient |
-| `RemoteSynonymFileTest` | 临时 HTTP 服务；304、校验头提交、缺失头、405/501、GET 失败/解析失败恢复、超时、关闭取消请求 |
+| `RemoteSynonymFileTest` | 临时 HTTP 服务；校验头、失败恢复、严格解码、压缩词库解压上限、HEAD 与慢速 GET 共用截止时间、关闭取消请求 |
 | `DynamicSynonymFactoryTest` | 自动轮询、按分析链隔离 parser、两类 filter 链式使用、大小写、配置校验、初始化/关闭清理 |
-| `scripts/smoke-test.py` | CI 中在对应版本的官方 ES 容器安装 ZIP 后，实际 `_analyze` 验证本地词库与受控 HTTP 词库的更新、失败保留和恢复，并检查 HTTP 索引删除后停止轮询 |
+| `DynamicSynonymLifecycleTest` | 使用 ES 分析入口验证两种 filter 的临时分析、原生重载、任务数和失败保留 |
+| `scripts/smoke-test.py` | 官方安装后的真实节点验证两种 filter 的热更新、失败保留、恢复、临时 `_analyze`、原生重载和轮询清理 |
 
 当前无人工改词库或依赖固定外部服务的跳过测试。CodeLibs 的 ClusterRunner 未提供 ES 9.x 版本，原 8.7.1 类路径节点测试不再编译；官方发行版安装验证由 CI 容器 smoke 承担。
 
@@ -67,7 +68,7 @@ make build_image_from_zip  # 使用已验证的 target/releases/*.zip，需先�
 make -n push_image image_host=example/ image_tag=v9.5.4
 ```
 
-本地 `make build_image` 的 Docker builder 使用 JDK 21，包含全部 src 并执行所选 `revision` 的 Maven 验证。`make build_image_from_zip` 使用 `Dockerfile.package`，直接把 Maven 验证后的 ZIP 装入相同版本 ES 镜像，避免再次编译。9.3.4 构建传入 `plugin_version=9.3.4`。两种构建都要求 Docker daemon。
+本地 `make build_image` 的 Docker builder 使用 JDK 21，包含全部 src 并执行所选 `revision` 的 Maven 验证。`make build_image_from_zip` 使用 `Dockerfile.package` 复用已经验证的 ZIP。两种构建都使用 Docker BuildKit，在对应 ES 基础镜像内执行 `elasticsearch-plugin install --batch`。9.3.4 构建传入 `plugin_version=9.3.4`。
 
 `.github/workflows/verify.yml` 覆盖 PR、分支 push、手动触发及可复用调用。矩阵对 9.3.4、9.5.4 分别用 Temurin 21 执行 Maven 与 ZIP 检查，上传独立 JUnit 报告和 ZIP。对应的 `smoke` job 下载同版本 ZIP，在隔离的官方 ES 容器执行安装验收。两个 job 都有超时；新提交会取消同一 PR/分支尚在运行的旧验证。容器只绑定 loopback 端口并使用临时词库。
 
